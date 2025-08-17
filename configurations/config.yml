@@ -1,0 +1,80 @@
+modalities:
+  text:
+    max_length: 256
+  image:
+    patch_size: 16
+  audio:
+    n_mfcc: 40
+  video:
+    frame_size: 112
+    clip_len: 16
+
+gating:
+  top_k: 3  # Number of experts to activate
+
+snn:
+  num_instances: 42
+  time_steps: 32
+  surrogate_grad: "fast_sigmoid"
+  threshold: 0.5
+  adaptive_thresholds: true    # make thresholds learnable
+  threshold_target: 0.5        # regularization target
+  threshold_reg_weight: 0.0005
+
+diffusion:
+  timesteps: 1000
+  beta_schedule: "cosine"
+
+performer:
+  d_model: 768
+  n_layers: 6
+  n_heads: 12 
+
+training:
+  epochs: 100
+  lr: 1.0e-4
+  objective: "v-parameterization"  # choices: epsilon, x0, v-parameterization
+  timestep_sampling: "uniform"     # choices: uniform, importance
+  ema_decay: 0.999
+  grad_checkpoint: true
+  max_grad_norm: 1.0
+  grad_accum_steps: 1
+  firing_rate_target: 0.1        # desired average spike probability
+  firing_rate_weight: 0.02
+  gating_warmup_steps: 500       # steps before enforcing hard top-k
+  gating_temperature_start: 1.0
+  gating_temperature_end: 0.3
+  load_balance_weight: 0.05      # early load-balance (decays after warm-up)
+  entropy_weight: 0.01           # encourage high entropy early
+  tau_start: 0.35                # surrogate temperature start
+  tau_end: 0.15                  # sharper later
+  tau_anneal_steps: 20000
+  timestep_curriculum_steps: 10000  # steps to reach full diffusion horizon
+
+generation:
+  base_frames: 16
+  base_size: 64         # base spatial size produced by low-res decoder
+  target_size: 128       # upsampler target spatial size
+  upsample_stages: 2
+
+fusion:
+  cross_attn: true      # enable cross-modal attention fusion
+  heads: 8
+  layers: 2
+  hidden_dim: 512
+
+sampling:
+  importance_power: 1.0  # power for importance p(t) ∝ (1-ᾱ_t)^power if importance selected
+
+specialization:
+  enable: true            # enable expert feature specialization losses
+  loss_weight: 0.05       # weight for specialization auxiliary loss
+  topk_only: true         # apply loss only to gated active experts
+  feature_scale_eps: 1.0e-6  # epsilon for feature normalization
+
+diversity:
+  enable: true            # enable diversity / orthogonality loss between expert embeddings
+  loss_weight: 0.02       # weight for diversity loss
+  method: "cosine_offdiag"  # choices: cosine_offdiag, covariance
+  topk_only: true         # restrict to active experts
+  eps: 1.0e-6

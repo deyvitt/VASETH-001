@@ -1,0 +1,29 @@
+# Python
+__pycache__/*
+*.py[cod]
+*.so
+
+# Virtual env
+.env/
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Data / checkpoints
+runs/
+checkpoints/
+outputs/
+logs/
+*.ckpt
+*.pth
+
+# HuggingFace caches
+~/.cache/huggingface/
+**/hf_cache/
+
+# OS
+.DS_Store
+Thumbs.db
