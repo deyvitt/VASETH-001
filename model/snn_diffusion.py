@@ -151,8 +151,8 @@ class SNNDiffusionBackbone(nn.Module):
         self.beta = SNNDiffusionBlock._make_beta_schedule(
             timesteps, beta_schedule, beta_start, beta_end, cosine_s
         )  # [T]
-    self.register_parameter('threshold_param', nn.Parameter(torch.tensor(float(threshold))))
-    self.tau = tau
+        self.register_parameter('threshold_param', nn.Parameter(torch.tensor(float(threshold))))
+        self.tau = tau
 
     def forward_diffusion(self, x: torch.Tensor, t: int) -> torch.Tensor:
         sqrt_alpha = torch.sqrt(1 - self.beta[t])
@@ -166,8 +166,8 @@ class SNNDiffusionBackbone(nn.Module):
         return self.fc(x.float())
 
     def spike(self, mem: torch.Tensor) -> torch.Tensor:
-    thresh = self.threshold_param
-    x = (mem - thresh) / self.tau
+        thresh = self.threshold_param
+        x = (mem - thresh) / self.tau
         hard = (x > 0).float()
         soft = torch.sigmoid(x)
         return hard + (soft - soft.detach())
@@ -177,12 +177,12 @@ class SNNDiffusionBackbone(nn.Module):
 
         Attaches attribute `_spike_count` on the returned spike tensor for energy accounting.
         """
-    base_mem = self.encode(noisy_x, t_emb=t_emb)
+        base_mem = self.encode(noisy_x, t_emb=t_emb)
         if adapter is not None:
             mem = adapter.apply(noisy_x, base_mem, t_emb=t_emb)
         else:
             mem = base_mem
-    spk = self.spike(mem)
+        spk = self.spike(mem)
         # record spike count (number of active spikes) as float for later aggregation
         try:
             spk._spike_count = float(spk.sum().item())

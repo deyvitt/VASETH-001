@@ -114,6 +114,74 @@ Spike rate metric placeholder: planned upgrade will replace threshold proxy with
 4. Confirm input video tensor shape `[B,3,T,H,W]` with values in `[-1,1]` (matches Tanh decoder + perceptual normalization).
 5. Inspect test suite: `pytest -q` to validate environment.
 
+## Quick smoke-run (no GPU, no HF downloads)
+
+If you want to validate the repository wiring quickly on a laptop (CPU-only) without downloading large pretrained weights, use the provided `smoke_run.py` which patches a tiny T5 stub and runs a single forward pass.
+
+Steps (PowerShell):
+
+```powershell
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install --upgrade pip
+# Install CPU-only PyTorch first (example):
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+python smoke_run.py
+```
+
+What this does:
+- Instantiates `VASETHModel` with a tiny stubbed T5 encoder (so no HF downloads).
+- Runs a single forward pass with random tensors that match expected input shapes.
+- Prints the output keys and tensor shapes or a traceback if something fails.
+
+Important note on functionality vs training
+- The codebase is executable: core model, SNN diffusion backbone, fusion, and trainer scaffolding are implemented and importable. The smoke run verifies wiring and shapes.
+- However, high-quality outputs require training and pretrained expert/checkpoint weights (not included). The smoke run does not perform any real inference quality check — it validates codepaths only.
+
+Recommended next steps after smoke-run:
+- If the smoke run succeeds and you plan to run experiments on GPUs, follow `README_deploy_multi-cloud.md` to build the GPU image and deploy to a GPU-enabled Kubernetes cluster or AWS instance.
+- Prepare datasets and integrate real tokenizers/dataloaders in `training/dataloader.py` before large-scale training.
+
+## Prototype status & resource requirements (please read)
+
+Short summary: VASETH-001 is an experimental research prototype with functioning model code, fusion, SNN diffusion core, and trainer scaffolding. It is executable for smoke-testing and development (see `smoke_run.py`) but it is not a fully trained production model. High‑quality video generation or robust multimodal performance requires substantial datasets, pretrained checkpoints, and significant GPU compute.
+
+What data you need
+- Data types: paired video + text captions (video-level or clip-level captions), optional aligned audio and still images. For best results include diverse domains (web video, instructional, cinematic, instructional). Text should be natural language captions describing the clip; audio should be raw waveforms or precomputed features (16 kHz recommended). Frame rate and clip length: typical research setups use 8–16 frame clips at 112–256px resolution for initial experiments.
+- Minimum (very small experiments): 10k–100k paired video+caption clips (useful only for debugging / proof-of-concept). Expect low-quality or overfit models.
+- Practical research-scale: 100k–1M clips — reasonable baseline for topic‑specialized experts and initial multi‑modal training.
+- Competitive scale: 1M–10M+ paired clips (e.g., WebVid, HowTo100M scale) for strong generalization and good text-to-video quality.
+
+Estimated storage (preprocessed dataset, examples)
+- Per 16-frame clip @112×112 (float32 latent or compressed representation) ~ 0.1–0.5 MB (highly dependent on encoding and preprocessing). Rough estimate: 1M clips -> 100–500 GB (preprocessed). Raw video storage will be much larger (TBs) depending on resolution and length.
+
+Minimum hardware (estimates)
+- Inference (single-request, CPU+GPU):
+  - GPU: 16–24 GB VRAM (e.g., NVIDIA RTX 3090 / A10 / T4 for small/medium models) can run small batches and single-sample sampling, possibly with quantization.
+  - Host RAM: 32 GB recommended.
+  - Notes: DDIM sampling and T5 text encoder increase memory use; reduce batch size and frame resolution to fit smaller GPUs.
+- Training (research/production):
+  - Small-scale experiments / fine-tuning: single GPU with 24–48 GB VRAM (RTX 3090 / A100 40GB / A10) and 64 GB host RAM can run short experiments, per‑expert pretraining, and small batches.
+  - Large-scale training: multi‑GPU (4+ GPUs) with 40–80 GB VRAM each (A100 40/80GB or equivalent) and 128+ GB host RAM. For fast iteration and reasonable batch sizes you will want 2–8 GPUs or a cluster.
+  - Disk: working datasets (preprocessed) of hundreds of GB to multiple TB depending on dataset size.
+
+Power usage & cost (very approximate)
+- Example power draw (typical modern GPU servers under load):
+  - Single GPU node (A100-class): GPU ~300–400 W; host CPU + memory + storage ~100–200 W. Total ~400–600 W under load.
+  - Single RTX 3090-class node: GPU ~250–350 W; host ~100–200 W. Total ~350–550 W.
+- Energy per hour: 0.35–0.6 kWh. Per day (24h): ~8.4–14.4 kWh.
+- Cost: at $0.12/kWh electricity, one GPU node running 24h costs roughly $1.0–$1.7/day (not including datacenter or cloud instance markups). Cloud GPU rental rates (on-demand) are orders of magnitude higher (e.g., several dollars to tens of dollars per GPU-hour depending on instance type and region).
+
+Practical recommendation
+- Start with smoke‑runs and small-scale experiments on a single 24–48 GB GPU to validate workflows. Move to multi‑GPU A100/A10 instances for large experiments and pretraining. Use spot/spot-instance equivalents for cost savings for long runs and checkpoint frequently.
+
+Final note
+- This repository provides the implementation and deployment scaffolding. It does not include pretrained SNN expert weights, large datasets, or tuned hyperparameters for full production-quality text-to-video generation. Treat this as a research prototype: executable and useful for development, but requiring significant compute + data to reach production-level results.
+
+## Contributing
+
+We welcome contributions — see `CONTRIBUTING.md` for practical guidance on submitting pretrained artifacts, datasets, code, and infra changes. Start by reading this `README.md`, then follow the contributor notes in `CONTRIBUTING.md`.
+
 ### Configuration highlights (`configurations/config.yml`)
 Sections now include (new stability keys appended):
 - `modalities`: preprocessing hyperparams.
